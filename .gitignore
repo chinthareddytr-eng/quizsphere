@@ -1,0 +1,25 @@
+# Backend
+backend/target/
+backend/.mvn/
+*.class
+*.jar
+!**/src/main/**/target/
+
+# Frontend
+frontend/node_modules/
+frontend/build/
+frontend/.env
+frontend/.env.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+app.log
