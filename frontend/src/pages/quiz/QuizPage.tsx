@@ -32,13 +32,24 @@ const QuizPage: React.FC = () => {
     }
   }, [currentQuiz, phase]);
 
+  const handleSubmit = useCallback(async () => {
+    if (!currentQuiz) return;
+    setPhase('submitting');
+    const payload: AnswerRequest[] = currentQuiz.questions.map(q => ({
+      questionId: q.id,
+      selectedOptionId: answers[q.id] ?? null,
+    }));
+    await dispatch(submitQuiz({ quizId: currentQuiz.id, answers: payload }));
+    navigate(`/result/${id}`);
+  }, [currentQuiz, answers, dispatch, navigate, id]);
+
   // Timer countdown
   useEffect(() => {
     if (phase !== 'playing') return;
     if (timeLeft <= 0) { handleSubmit(); return; }
     const t = setTimeout(() => setTimeLeft(p => p - 1), 1000);
     return () => clearTimeout(t);
-  }, [phase, timeLeft]);
+  }, [phase, timeLeft, handleSubmit]);
 
   const handleOptionSelect = (optionId: number) => {
     if (answered) return;
@@ -65,23 +76,11 @@ const QuizPage: React.FC = () => {
     }
   };
 
-  const handleSubmit = useCallback(async () => {
-    if (!currentQuiz) return;
-    setPhase('submitting');
-    const payload: AnswerRequest[] = currentQuiz.questions.map(q => ({
-      questionId: q.id,
-      selectedOptionId: answers[q.id] ?? null,
-    }));
-    await dispatch(submitQuiz({ quizId: currentQuiz.id, answers: payload }));
-    navigate(`/result/${id}`);
-  }, [currentQuiz, answers, dispatch, navigate, id]);
-
   const formatTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   const timerPct = currentQuiz ? (timeLeft / currentQuiz.timeLimitSeconds) * 100 : 100;
   const timerColor = timeLeft > 60 ? 'var(--accent-secondary)' : timeLeft > 20 ? 'var(--accent-warning)' : 'var(--accent-danger)';
   const answeredCount = Object.keys(answers).length;
 
-  // ── LOADING ──
   if (phase === 'loading' || loading) {
     return (
       <div style={styles.page}><Navbar />
@@ -95,7 +94,6 @@ const QuizPage: React.FC = () => {
 
   if (!currentQuiz) return null;
 
-  // ── PREVIEW ──
   if (phase === 'preview') {
     return (
       <div style={styles.page}><Navbar />
@@ -128,7 +126,6 @@ const QuizPage: React.FC = () => {
     );
   }
 
-  // ── SUBMITTING ──
   if (phase === 'submitting') {
     return (
       <div style={styles.page}><Navbar />
@@ -143,7 +140,6 @@ const QuizPage: React.FC = () => {
     );
   }
 
-  // ── PLAYING ──
   const question = currentQuiz.questions[current];
   const totalQ = currentQuiz.questions.length;
 
@@ -151,8 +147,6 @@ const QuizPage: React.FC = () => {
     <div style={styles.page}>
       <Navbar />
       <main style={styles.main}>
-
-        {/* Top bar */}
         <div style={styles.topBar} className="animate-fade">
           <div style={styles.progressInfo}>
             <span style={{ fontWeight: 600 }}>{currentQuiz.title}</span>
@@ -160,62 +154,36 @@ const QuizPage: React.FC = () => {
               {answeredCount} / {totalQ} answered
             </span>
           </div>
-          <div
-            style={{
-              ...styles.timer,
-              color: timerColor,
-              borderColor: timerColor,
-              animation: timeLeft <= 10 ? 'timerPulse 0.8s ease infinite' : 'none',
-            }}
-          >
+          <div style={{ ...styles.timer, color: timerColor, borderColor: timerColor, animation: timeLeft <= 10 ? 'timerPulse 0.8s ease infinite' : 'none' }}>
             {formatTime(timeLeft)}
           </div>
         </div>
 
-        {/* Overall progress */}
         <div className="progress-bar-track" style={{ marginBottom: 28 }}>
-          <div
-            className="progress-bar-fill"
-            style={{ width: `${(answeredCount / totalQ) * 100}%` }}
-          />
+          <div className="progress-bar-fill" style={{ width: `${(answeredCount / totalQ) * 100}%` }} />
         </div>
 
-        {/* Timer bar */}
         <div className="progress-bar-track" style={{ marginBottom: 36, height: 4 }}>
-          <div style={{
-            height: '100%',
-            borderRadius: 3,
-            background: timerColor,
-            width: `${timerPct}%`,
-            transition: 'width 1s linear, background 0.5s ease',
-          }} />
+          <div style={{ height: '100%', borderRadius: 3, background: timerColor, width: `${timerPct}%`, transition: 'width 1s linear, background 0.5s ease' }} />
         </div>
 
         <div style={styles.quizLayout}>
-          {/* Question panel */}
           <div style={styles.questionPanel} className="animate-fade" key={current}>
             <div style={styles.questionNum}>
               Question {current + 1} <span style={{ color: 'var(--text-muted)' }}>/ {totalQ}</span>
             </div>
             <h2 style={styles.questionText}>{question.text}</h2>
-
             <div style={styles.options}>
               {question.options.map((opt, idx) => {
                 const isSelected = selected === opt.id;
                 return (
                   <button
                     key={opt.id}
-                    style={{
-                      ...styles.option,
-                      ...(isSelected ? styles.optionSelected : {}),
-                    }}
+                    style={{ ...styles.option, ...(isSelected ? styles.optionSelected : {}) }}
                     onClick={() => handleOptionSelect(opt.id)}
                     disabled={answered && !isSelected}
                   >
-                    <span style={{
-                      ...styles.optionLetter,
-                      ...(isSelected ? styles.optionLetterSelected : {}),
-                    }}>
+                    <span style={{ ...styles.optionLetter, ...(isSelected ? styles.optionLetterSelected : {}) }}>
                       {String.fromCharCode(65 + idx)}
                     </span>
                     <span style={styles.optionText}>{opt.text}</span>
@@ -226,7 +194,6 @@ const QuizPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Side panel */}
           <div style={styles.sidePanel}>
             <div className="card" style={{ padding: 20 }}>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 14, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
@@ -236,11 +203,7 @@ const QuizPage: React.FC = () => {
                 {currentQuiz.questions.map((q, i) => (
                   <button
                     key={q.id}
-                    style={{
-                      ...styles.mapDot,
-                      ...(i === current ? styles.mapDotActive : {}),
-                      ...(answers[q.id] !== undefined && i !== current ? styles.mapDotAnswered : {}),
-                    }}
+                    style={{ ...styles.mapDot, ...(i === current ? styles.mapDotActive : {}), ...(answers[q.id] !== undefined && i !== current ? styles.mapDotAnswered : {}) }}
                     onClick={() => {
                       setCurrent(i);
                       setSelected(answers[currentQuiz.questions[i].id] ?? null);
@@ -260,16 +223,13 @@ const QuizPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Navigation */}
         <div style={styles.nav}>
           <button className="btn btn-ghost" onClick={handlePrev} disabled={current === 0}>← Previous</button>
           <div style={{ display: 'flex', gap: 10 }}>
             {current < totalQ - 1 ? (
               <button className="btn btn-secondary" onClick={handleNext}>Next →</button>
             ) : (
-              <button className="btn btn-primary" onClick={handleSubmit}>
-                Submit Quiz ✓
-              </button>
+              <button className="btn btn-primary" onClick={handleSubmit}>Submit Quiz ✓</button>
             )}
           </div>
         </div>
@@ -290,33 +250,14 @@ const styles: Record<string, React.CSSProperties> = {
   questionNum: { fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-primary)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 12 },
   questionText: { fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.5, marginBottom: 28 },
   options: { display: 'flex', flexDirection: 'column', gap: 12 },
-  option: {
-    display: 'flex', alignItems: 'center', gap: 14,
-    padding: '16px 20px', borderRadius: 'var(--radius-md)',
-    background: 'var(--bg-card)', border: '1.5px solid var(--border)',
-    cursor: 'pointer', transition: 'all 0.2s ease', textAlign: 'left',
-    color: 'var(--text-primary)', fontFamily: 'Inter, sans-serif', fontSize: '0.95rem',
-    width: '100%',
-  },
-  optionSelected: {
-    background: 'rgba(108, 99, 255, 0.12)',
-    borderColor: 'var(--accent-primary)',
-    boxShadow: '0 0 0 3px rgba(108, 99, 255, 0.15)',
-  },
-  optionLetter: {
-    width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontWeight: 700, fontSize: '0.85rem', flexShrink: 0,
-    background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)',
-  },
+  option: { display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px', borderRadius: 'var(--radius-md)', background: 'var(--bg-card)', border: '1.5px solid var(--border)', cursor: 'pointer', transition: 'all 0.2s ease', textAlign: 'left', color: 'var(--text-primary)', fontFamily: 'Inter, sans-serif', fontSize: '0.95rem', width: '100%' },
+  optionSelected: { background: 'rgba(108, 99, 255, 0.12)', borderColor: 'var(--accent-primary)', boxShadow: '0 0 0 3px rgba(108, 99, 255, 0.15)' },
+  optionLetter: { width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.85rem', flexShrink: 0, background: 'var(--bg-input)', color: 'var(--text-secondary)', border: '1px solid var(--border)' },
   optionLetterSelected: { background: 'var(--accent-primary)', color: 'white', border: 'none' },
   optionText: { flex: 1 },
   sidePanel: {},
   questionMap: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 16 },
-  mapDot: {
-    width: '100%', aspectRatio: '1', borderRadius: 6, border: '1px solid var(--border)',
-    background: 'var(--bg-input)', color: 'var(--text-muted)', fontSize: '0.75rem',
-    fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s ease', fontFamily: 'Inter, sans-serif',
-  },
+  mapDot: { width: '100%', aspectRatio: '1', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg-input)', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s ease', fontFamily: 'Inter, sans-serif' },
   mapDotActive: { background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: 'white' },
   mapDotAnswered: { background: 'rgba(107,203,119,0.2)', borderColor: 'var(--accent-success)', color: 'var(--accent-success)' },
   mapLegend: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 },
